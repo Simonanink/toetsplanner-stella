@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Toetsplanner">
+<meta name="theme-color" content="#1b4f8a">
+<title>Toetsplanner</title>
+<script>
+/* ================== INSTELLINGEN VOOR ONLINE DELEN ==================
+   Plak hieronder de firebaseConfig uit de Firebase-console (zie INSTALLATIE.md).
+   Laat op null staan om de app alleen op deze computer te gebruiken. */
+window.FIREBASE_CONFIG = null;
+/* ==================================================================== */
+</script>
+<style id="appcss">
+:root{--ink:#1f2933;--muted:#6b7680;--line:#d9dee3;--bg:#f4f6f8;--accent:#1b4f8a;--warn:#b54708;--warnbg:#fff4e5;--ok:#1e7d43}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.4}
+header.top{background:var(--accent);color:#fff;padding:10px 16px 0;position:sticky;top:0;z-index:5}
+header.top h1{margin:0 0 8px;font-size:19px;font-weight:650}
+.toprow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#syncinfo{margin-left:auto;font-size:13px;color:#dce7f5}
+.gate{max-width:460px;margin:40px auto;text-align:center}
+.gate .btn{font-size:16px;padding:11px 18px}
+nav#tabs{display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+nav#tabs button{background:transparent;border:0;color:#dce7f5;padding:9px 12px;font-size:14.5px;border-radius:8px 8px 0 0;white-space:nowrap;cursor:pointer}
+nav#tabs button.on{background:var(--bg);color:var(--ink);font-weight:600}
+main{max-width:1250px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.card h2{margin:0 0 12px;font-size:17px}
+.card h3{margin:14px 0 6px;font-size:15px}
+.hint{color:var(--muted);font-size:13.5px;margin:4px 0 10px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+input,select,textarea{font:inherit;font-size:15px;padding:7px 9px;border:1px solid #c4ccd4;border-radius:7px;background:#fff;color:var(--ink);width:100%}
+textarea{min-height:90px;resize:vertical}
+input[type=checkbox]{width:auto}
+.grid{display:grid;gap:10px 12px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));align-items:end}
+.grid .wide{grid-column:1/-1}
+.btn{font:inherit;font-size:14.5px;padding:8px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;white-space:nowrap}
+.btn.sec{background:#fff;color:var(--accent)}
+.btn.small{padding:4px 9px;font-size:13px}
+.btn.danger{border-color:#b42318;color:#b42318;background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+.extra{display:inline-flex;gap:4px;margin-left:auto}
+.chip{display:inline-block;padding:1px 7px;border-radius:5px;color:#fff;font-size:12px;font-weight:650;letter-spacing:.2px}
+.tag{display:inline-block;padding:0 6px;border-radius:5px;font-size:11.5px;font-weight:650;border:1px solid currentColor}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{border:1px solid var(--line);border-radius:9px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.item .main{flex:1;min-width:200px}
+.item .sub{color:var(--muted);font-size:13.5px;white-space:pre-line}
+.moms{margin:6px 0 0;padding:0;list-style:none;font-size:13.5px}
+.moms li{padding:1px 0}
+.warnbox{background:var(--warnbg);border:1px solid #f5c27a;color:#7a3b06;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.warnbox ul{margin:4px 0 0;padding-left:18px}
+.okbox{background:#ecf8f0;border:1px solid #a6dcb9;color:#14532d;border-radius:10px;padding:8px 14px;margin-bottom:14px;font-size:14px}
+.momfield{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;margin-bottom:6px}
+.momfield span{font-size:13px;color:var(--muted)}
+details summary{cursor:pointer;font-weight:600}
+
+/* checkbox */
+.box{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:2px solid #555;border-radius:4px;background:#fff;color:var(--ok);font-weight:800;font-size:15px;line-height:1;cursor:pointer;padding:0;flex:none}
+.box.on{background:#e3f5ea;border-color:var(--ok)}
+
+/* week */
+.weekhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.weekhead h2{margin:0;font-size:18px}
+.weekgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:12px}
+.day{background:#fff;border-radius:12px;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.day.today{outline:3px solid #f0b429}
+.day.blocked{background:repeating-linear-gradient(45deg,#fff,#fff 8px,#f3f0f0 8px,#f3f0f0 16px)}
+.day.blocked .dh{background:#8a8f94}
+.day.dragover,td.dragover{outline:3px dashed var(--accent)!important;outline-offset:-3px}
+tr.mv,.cellsess.mv{cursor:grab}
+tr.mv:hover td{background:#f3f7fc}
+table.grid4 tr.blocked td{background-image:repeating-linear-gradient(45deg,transparent,transparent 5px,#0000000d 5px,#0000000d 10px)}
+dialog{border:0;border-radius:14px;padding:18px;max-width:420px;width:calc(100% - 24px);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(20,30,40,.45)}
+dialog h2{margin:0 0 6px;font-size:17px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f2933;color:#fff;padding:9px 16px;border-radius:9px;font-size:14px;z-index:20;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.day .dh{background:#3d4752;color:#fff;padding:6px 10px;display:flex;gap:6px;align-items:center;font-weight:650;font-size:14px}
+.day.tw .dh{background:#7a2e8e}
+.day .dh .tot{margin-left:auto;font-weight:500;font-size:13px;opacity:.9}
+.day table{width:100%;border-collapse:collapse}
+.day td{border-top:1px solid var(--line);padding:5px 6px;vertical-align:top;font-size:13.5px}
+.day td.t{width:54px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.day td.c{width:28px}
+.day tr.act td{background:#f1f3f5;color:#555}
+.day tr.test td{background:#fff1d6;font-weight:600}
+.day tr.over td{background:#fff4e5}
+.day tr.isdone .txt{text-decoration:line-through;color:var(--muted)}
+.day .empty{padding:8px 10px;color:var(--muted);font-size:13px}
+.day .notes{display:none}
+.vandaag .item{align-items:center}
+
+/* overzicht */
+.tablewrap{overflow-x:auto}
+table.grid4{border-collapse:collapse;width:100%;font-size:12.5px;background:#fff}
+table.grid4 th,table.grid4 td{border:1px solid #b9c1c9;padding:3px 4px;text-align:center;vertical-align:middle}
+table.grid4 th{background:#3d4752;color:#fff;font-weight:650;position:sticky;top:0}
+table.grid4 td.dag{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.grid4 td.act{text-align:left;font-size:11px;color:#555;max-width:120px}
+table.grid4 tr.we td.dag,table.grid4 tr.we td.act{background:#eceff2}
+table.grid4 tr.mon td{border-top:2.5px solid #333}
+table.grid4 tr.tw td.dag{background:#f1e4f5}
+table.grid4 tr.istoday td.dag{background:#ffe9a8;font-weight:700}
+table.grid4 td.som{background:#e5e8eb;font-weight:650}
+table.grid4 td.som.over{background:#fde2c8;color:#7a3b06}
+table.grid4 td.toets{background:#3d4752;color:#fff;font-weight:700}
+.cellsess{display:block;border-radius:4px;padding:0 3px;margin:1px 0;font-weight:600;white-space:nowrap}
+.cellsess.done{opacity:.45;text-decoration:line-through}
+
+.stof .toets{border:1px solid var(--line);border-left:6px solid #999;border-radius:9px;padding:10px 12px;margin-bottom:10px;break-inside:avoid;page-break-inside:avoid;background:#fff}
+.stof .toets h3{margin:0 0 4px;font-size:15.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stof .stoftxt{white-space:pre-line;font-size:14px;margin:4px 0 8px;background:#f7f8fa;border-radius:6px;padding:6px 9px}
+.stof table{width:100%;border-collapse:collapse;font-size:13.5px}
+.stof td,.stof th{border-top:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+.stof th{font-size:12px;color:var(--muted);font-weight:600}
+.stof td.c{width:28px}
+.printonly{display:none}
+
+@media (max-width:600px){
+  main{padding:10px}
+  .card{padding:12px}
+  .momfield{grid-template-columns:1fr}
+  .weekgrid{grid-template-columns:1fr}
+}
+
+@media print{
+  body{background:#fff;font-size:9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  header.top,.noprint{display:none!important}
+  .printonly{display:block}
+  main{max-width:none;padding:0}
+  .card{box-shadow:none;padding:0;margin:0 0 3mm}
+  .phead{display:flex!important;align-items:baseline;gap:12px;border-bottom:2px solid #222;margin-bottom:3mm;padding-bottom:1mm}
+  .phead h1{font-size:15pt;margin:0}
+  .phead span{font-size:9.5pt;color:#444}
+  .weekgrid{grid-template-columns:repeat(4,1fr);gap:2.5mm}
+  .day{break-inside:avoid;border-color:#888;border-radius:6px;min-height:88mm}
+  .day.today{outline:none}
+  .day .dh{padding:1.2mm 2mm;font-size:9.5pt}
+  .day td{padding:1mm 1.4mm;font-size:8pt;border-color:#bbb}
+  .day td.t{width:11mm}
+  .day td.c{width:6mm}
+  .day .notes{display:table-row-group}
+  .day .notes td{height:6mm}
+  .box{width:3.6mm;height:3.6mm;border-width:1.2px;font-size:8pt;border-radius:1mm}
+  table.grid4{font-size:7.5pt}
+  table.grid4 th{position:static}
+  table.grid4 td,table.grid4 th{padding:.6mm .8mm}
+  .stof .toets{padding:2mm 3mm;margin-bottom:3mm;border-color:#999}
+  .stof td,.stof th{font-size:8.5pt;padding:1mm 1.5mm}
+  .stof .stoftxt{font-size:9pt}
+}
+.phead{display:none}
+body.static header.top{display:none}
+body.static main{padding:10px}
+body.static .page{margin-bottom:26px}
+</style>
+<style id="pagecss"></style>
+</head>
+<body>
+<header class="top noprint">
+  <div class="toprow"><h1>📚 Toetsplanner</h1><span id="syncinfo"></span></div>
+  <nav id="tabs"></nav>
+</header>
+<main id="app"></main>
+<dialog id="mvdlg"><form method="dialog" id="mvform">
+  <h2 id="mv_title"></h2><div class="hint" id="mv_text"></div>
+  <div class="grid" style="grid-template-columns:1fr 1fr"><div><label>Datum</label><input type="date" id="mv_date" required></div><div><label>Begintijd</label><input type="time" id="mv_time" step="300"></div></div>
+  <div class="hint" id="mv_info" style="margin-top:8px"></div>
+  <div class="row" style="margin-top:12px"><button class="btn" value="save" id="mv_save">Opslaan</button><button class="btn sec" value="cancel" formnovalidate>Annuleren</button><span class="spacer"></span><button class="btn sec small" value="auto" id="mv_auto" formnovalidate>Automatisch laten plannen</button></div>
+</form></dialog>
+
+<script>
+/* ===================== basis ===================== */
+const VAKKEN=[['Grieks','Gr','#7d3c98'],['Latijn','La','#5b4bc4'],['Nederlands','Ne','#d9730d'],['Engels','En','#2471a3'],['Duits','Du','#c0392b'],['Frans','Fr','#138d75'],['Wiskunde','Wi','#2e4053'],['NASK','Na','#b9480f'],['Biologie','Bi','#1e8449'],['Aardrijkskunde','Ak','#8a6d0b'],['Geschiedenis','Gs','#6e4b3a']].map(([n,a,c])=>({n,a,c}));
+const V=n=>VAKKEN.find(v=>v.n===n)||{n,a:String(n).slice(0,2),c:'#777'};
+const DAG=['Zo','Ma','Di','Wo','Do','Vr','Za'];
+const DAGL=['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
+const MND=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+const KEY='toetsplanner-v1';
+const DEFAULT={tests:[],acts:[],tw:[],blocks:[],done:{},moves:{},settings:{
+  days:{1:{s:'15:30',e:'21:00',m:2},2:{s:'15:30',e:'21:00',m:2},3:{s:'15:30',e:'21:00',m:2},4:{s:'15:30',e:'21:00',m:2},5:{s:'15:30',e:'21:00',m:2},6:{s:'10:00',e:'18:00',m:3},0:{s:'10:00',e:'18:00',m:3}},
+  tw:{s:'13:00',e:'21:00',m:4},pause:15}};
+
+const clone=o=>JSON.parse(JSON.stringify(o));
+function load(){
+  try{const x=JSON.parse(localStorage.getItem(KEY));if(x)return merge(x);}catch(e){}
+  return clone(DEFAULT);
+}
+function merge(x){
+  const d=clone(DEFAULT);
+  const s=Object.assign(d.settings,x.settings||{});
+  s.days=Object.assign(clone(DEFAULT.settings.days),(x.settings||{}).days||{});
+  return {tests:x.tests||[],acts:x.acts||[],tw:x.tw||[],blocks:x.blocks||[],done:x.done||{},moves:x.moves||{},settings:s};
+}
+const ONLINE=!!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
+const Sync={phase:ONLINE?'loading':'local',user:null,error:'',pending:false,push:null,login:null,logout:null};
+let S=ONLINE?clone(DEFAULT):load();
+function save(){
+  if(ONLINE){if(Sync.push)Sync.push();}
+  else localStorage.setItem(KEY,JSON.stringify(S));
+}
+/* omzetten tussen de app (lijsten) en de online opslag (per id, zodat twee mensen tegelijk kunnen werken) */
+const LISTS=['tests','acts','tw','blocks'];
+function toRemote(){
+  const r={settings:S.settings,done:S.done,moves:S.moves};
+  for(const c of LISTS)r[c]=Object.fromEntries(S[c].map(x=>[x.id,x]));
+  return clone(r);
+}
+function fromRemote(d){
+  const x=clone(d); // eigen kopie: de app mag de laatst ontvangen versie niet aanpassen
+  for(const c of LISTS)x[c]=Object.values(x[c]||{});
+  S=merge(x);
+}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ===================== datums ===================== */
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12);};
+const addDays=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d);};
+const todayS=()=>ds(new Date());
+const wd=s=>pd(s).getDay();
+const mondayOf=s=>addDays(s,-((wd(s)+6)%7));
+const tm=s=>{if(!s)return null;const[h,m]=s.split(':').map(Number);return h*60+m;};
+const fm=n=>n==null?'':`${pad(Math.floor(n/60))}:${pad(n%60)}`;
+const fmt=s=>{const d=pd(s);return `${DAG[d.getDay()].toLowerCase()} ${d.getDate()} ${MND[d.getMonth()]}`;};
+const fmtShort=s=>{const d=pd(s);return `${DAG[d.getDay()]} ${pad(d.getDate())}-${pad(d.getMonth()+1)}`;};
+function isoWeek(s){const d=pd(s);d.setDate(d.getDate()+3-((d.getDay()+6)%7));const w1=new Date(d.getFullYear(),0,4,12);return 1+Math.round(((d-w1)/864e5-3+((w1.getDay()+6)%7))/7);}
+const hrs=m=>{const h=m/60;return (Number.isInteger(h)?h:h.toFixed(1).replace('.',','))+' u';};
+
+/* ===================== leermomenten ===================== */
+// SO: 1+1 uur leren, 1 uur herhalen (dag ervoor). Proefwerk: 1+1+1 uur leren, 2 uur herhalen (dag ervoor).
+// Extra uren (bij achterstand) komen achteraan in de lijst, zodat de nummers van de vaste momenten niet veranderen.
+function momentsFor(type,extra){
+  const base=type==='SO'
+    ?[{kind:'L',dur:60},{kind:'L',dur:60},{kind:'H',dur:60}]
+    :[{kind:'L',dur:60},{kind:'L',dur:60},{kind:'L',dur:60},{kind:'H',dur:120}];
+  for(let i=0;i<(+extra||0);i++)base.push({kind:'X',dur:60});
+  return base;
+}
+const hIndex=type=>type==='SO'?2:3;
+const MAXEXTRA=6;
+const typeName=t=>t==='SO'?'SO':'Toets';
+function autoTexts(stof,type,extra){
+  const L=hIndex(type);
+  const lines=(stof||'').split(/\n|;/).map(s=>s.trim()).filter(Boolean);
+  const out=[];
+  for(let i=0;i<L;i++){
+    if(!lines.length)out.push(`Leren deel ${i+1} van ${L}`);
+    else if(lines.length>=L){const a=Math.floor(i*lines.length/L),b=Math.floor((i+1)*lines.length/L);out.push('Leren: '+lines.slice(a,b).join(', '));}
+    else out.push(`Leren: ${lines.join(', ')} (deel ${i+1} van ${L})`);
+  }
+  out.push(type==='SO'?'Herhalen: alle stof + jezelf overhoren':'Herhalen: alle stof + oefentoets maken / jezelf overhoren');
+  for(let i=0;i<(+extra||0);i++)out.push(`Extra uur ${i+1}: achterstand inhalen / lastige stof extra oefenen`);
+  return out;
+}
+const momentText=(t,k)=>(t.mt&&t.mt[k]&&t.mt[k].trim())||autoTexts(t.stof,t.type,t.extra)[k];
+const momentLabel=(kind,k)=>kind==='H'?'Herhalen':kind==='X'?'Extra uur':`Leren ${k+1}`;
+const momentShort=(kind,k)=>kind==='H'?'H':kind==='X'?'X':`L${k+1}`;
+
+/* ===================== agenda ===================== */
+const inTW=date=>S.tw.find(w=>date>=w.from&&date<=w.to);
+const blockOn=date=>(S.blocks||[]).find(b=>date>=b.from&&date<=(b.to||b.from));
+function dayCfg(date){
+  const w=wd(date),c=(inTW(date)&&w>=1&&w<=5)?S.settings.tw:S.settings.days[w];
+  return {s:tm(c.s),e:tm(c.e),m:+c.m};
+}
+function actsOn(date){
+  const w=wd(date),tw=inTW(date);
+  return S.acts.filter(a=>{
+    if(a.kind==='week'){
+      if(+a.wd!==w)return false;
+      if(a.from&&date<a.from)return false;
+      if(a.to&&date>a.to)return false;
+      if(a.notTW&&tw)return false;
+      return true;
+    }
+    return date>=a.date&&date<=(a.dateTo||a.date);
+  }).map(a=>({...a,s:a.allDay?0:tm(a.start),e:a.allDay?1440:tm(a.end)})).sort((x,y)=>x.s-y.s);
+}
+
+/* ===================== planner ===================== */
+function plan(){
+  const today=todayS(),P={sessions:[],warn:[]},days={};
+  const pause=+S.settings.pause||0;
+  const D=date=>days[date]||(days[date]={cfg:dayCfg(date),blocked:!!blockOn(date),min:0,busy:actsOn(date).map(a=>[a.s,a.e])});
+  const fixedMove=key=>{const m=S.moves[key];return m&&m.date>=today?m:null;};
+  const mk=(t,k,date,start,over)=>{const m=momentsFor(t.type,t.extra)[k];return{key:t.id+':'+k,testId:t.id,vak:t.vak,type:t.type,tdate:t.date,k,kind:m.kind,dur:m.dur,date,start,end:start==null?null:start+m.dur,over,text:momentText(t,k)};};
+  function slot(date,dur,strictMax){
+    const d=D(date),c=d.cfg;
+    if(d.blocked)return null;
+    if(strictMax&&d.min+dur>c.m*60+0.1)return null;
+    const end=strictMax?c.e:Math.max(c.e,21*60); // nood: herhaalmoment mag tot 21:00
+    for(let t=c.s;t+dur<=end;t+=15){
+      if(d.busy.every(([s,e])=>t+dur+pause<=s||t>=e+pause))return t;
+    }
+    return null;
+  }
+  function occupy(date,start,dur){const d=D(date);d.min+=dur;if(start!=null)d.busy.push([start,start+dur]);}
+  function put(t,k,date,start,over){const s=mk(t,k,date,start,over);occupy(date,start,s.dur);P.sessions.push(s);return s;}
+
+  const tests=[...S.tests].filter(t=>t.date).sort((a,b)=>a.date.localeCompare(b.date)||a.vak.localeCompare(b.vak));
+  // 1. afgevinkte momenten blijven staan waar ze zijn
+  for(const t of tests)momentsFor(t.type,t.extra).forEach((m,k)=>{
+    const dn=S.done[t.id+':'+k];
+    if(dn){const s=mk(t,k,dn.date,dn.start,false);s.done=true;P.sessions.push(s);if(dn.date>=today)occupy(dn.date,dn.start,m.dur);return;}
+    // 1b. zelf verschoven momenten staan ook vast
+    const mv=fixedMove(t.id+':'+k);
+    if(mv&&t.date>today){const s=put(t,k,mv.date,mv.start,false);s.moved=true;
+      if(mv.date>=t.date)P.warn.push(`${t.vak} ${typeName(t.type)} (${fmt(t.date)}): ${momentLabel(m.kind,k)} is verschoven naar ${fmt(mv.date)}, dat is op of na de toets.`);
+      if(blockOn(mv.date))P.warn.push(`${t.vak}: ${momentLabel(m.kind,k)} staat op ${fmt(mv.date)}, maar die dag is geblokkeerd (${blockOn(mv.date).name}).`);}
+  });
+  const open=tests.filter(t=>t.date>today);
+  // 2. herhaalmoment: altijd de dag vóór de toets
+  for(const t of open){
+    const ms=momentsFor(t.type,t.extra),k=hIndex(t.type);
+    if(S.done[t.id+':'+k]||fixedMove(t.id+':'+k))continue;
+    let d=addDays(t.date,-1);
+    if(D(d).blocked){
+      // dag ervoor is geblokkeerd: zo laat mogelijk ervoor herhalen
+      let alt=null;
+      for(let x=addDays(d,-1);x>=today;x=addDays(x,-1)){if(slot(x,ms[k].dur,true)!=null||slot(x,ms[k].dur,false)!=null){alt=x;break;}}
+      if(!alt){P.warn.push(`${t.vak} ${typeName(t.type)} (${fmt(t.date)}): geen dag meer vrij om te herhalen.`);const s=mk(t,k,null,null,true);s.unplaced=true;P.sessions.push(s);continue;}
+      P.warn.push(`${t.vak} ${typeName(t.type)} (${fmt(t.date)}): ${fmt(d)} is geblokkeerd (${blockOn(d).name}), dus herhalen staat op ${fmt(alt)}.`);
+      d=alt;
+    }
+    let st=slot(d,ms[k].dur,true),over=false;
+    if(st==null){
+      st=slot(d,ms[k].dur,false);over=true;
+      P.warn.push(`${t.vak} ${typeName(t.type)} (${fmt(t.date)}): het herhaalmoment op ${fmt(d)} gaat boven het maximum van ${D(d).cfg.m} uur leren die dag`+(st==null?', en er is geen vrij tijdstip meer – kies zelf een tijd.':'.'));
+    }
+    put(t,k,d,st,over);
+  }
+  // 3. leermomenten: zo dicht mogelijk vóór het herhaalmoment, liefst op verschillende dagen
+  for(const t of open){
+    const ms=momentsFor(t.type,t.extra),hk=hIndex(t.type);
+    // eerst de vaste leermomenten (laatste eerst), daarna de extra uren
+    const order=[...Array(hk).keys()].reverse().concat(ms.map((m,i)=>i).filter(i=>i>hk));
+    const rev=P.sessions.find(s=>s.testId===t.id&&s.kind==='H'&&s.date);
+    let limit=addDays(t.date,-2);
+    if(rev&&!rev.done&&!rev.moved&&addDays(rev.date,-1)<limit)limit=addDays(rev.date,-1);
+    const used=new Set(P.sessions.filter(s=>s.testId===t.id).map(s=>s.date));
+    for(const k of order){
+      if(S.done[t.id+':'+k]||fixedMove(t.id+':'+k))continue;
+      let placed=false;
+      for(const strict of [true,false]){
+        for(let d=limit;d>=today;d=addDays(d,-1)){
+          if(strict&&used.has(d))continue;
+          const st=slot(d,ms[k].dur,true);
+          if(st!=null){put(t,k,d,st,false);used.add(d);limit=d;placed=true;break;}
+        }
+        if(placed)break;
+      }
+      if(!placed){
+        P.warn.push(`${t.vak} ${typeName(t.type)} (${fmt(t.date)}): ${momentLabel(ms[k].kind,k)} past niet meer vóór de toets. Maak tijd vrij of zet bij Instellingen het maximum per dag hoger.`);
+        const s=mk(t,k,null,null,true);s.unplaced=true;P.sessions.push(s);
+      }
+    }
+  }
+  P.sessions.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.start??9999)-(b.start??9999));
+  // nummering in tijdsvolgorde: Leren 1 komt altijd vóór Leren 2
+  for(const t of open)for(const kind of ['L','X']){
+    const ls=P.sessions.filter(s=>s.testId===t.id&&s.kind===kind&&!s.done&&!s.moved&&!s.unplaced);
+    const ks=ls.map(s=>s.k).sort((a,b)=>a-b);
+    ls.forEach((s,i)=>{s.k=ks[i];s.key=t.id+':'+s.k;s.text=momentText(t,s.k);});
+  }
+  return P;
+}
+function toggleDone(key){
+  if(S.done[key]){delete S.done[key];}
+  else{const s=plan().sessions.find(x=>x.key===key);if(!s||!s.date)return;S.done[key]={date:s.date,start:s.start};}
+  save();render();
+}
+
+const bySessDate=(a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.start??9999)-(b.start??9999);
+/* ===================== UI-state ===================== */
+const TABS=[['planning','📅 Weekplanning'],['overzicht','🗓️ Wekenoverzicht'],['stof','📖 Stof per toets'],['toetsen','✏️ Toetsen invullen'],['acts','🏑 Activiteiten & vrij'],['inst','⚙️ Instellingen']];
+let tab=(location.hash||'').slice(1)||(S.tests.length?'planning':'toetsen');
+if(!TABS.some(t=>t[0]===tab))tab='planning';
+let weekStart=mondayOf(todayS());
+let gridWeeks=4,gridStart=mondayOf(todayS());
+let editTest=null,editAct=null;
+
+let pendingRemote=false;
+function gateHTML(){
+  if(Sync.phase==='login')return `<div class="card gate"><h2>Welkom bij de toetsplanner</h2><p class="hint">Log in met het Google-account dat toegang heeft gekregen.</p><button class="btn" id="loginBtn">Inloggen met Google</button>${Sync.error?`<p class="warnbox" style="margin-top:14px">${esc(Sync.error)}</p>`:''}</div>`;
+  if(Sync.phase==='error')return `<div class="card gate"><h2>Geen toegang</h2><p class="warnbox">${esc(Sync.error)}</p><button class="btn sec" id="logoutBtn">Met een ander account inloggen</button></div>`;
+  return `<div class="card gate"><h2>Planning laden…</h2><p class="hint">${Sync.slow?'Dit duurt lang. Is er internet? De pagina probeert het vanzelf opnieuw.':'Even geduld.'}</p></div>`;
+}
+function syncInfo(){
+  const el=document.getElementById('syncinfo');if(!el)return;
+  if(!ONLINE){el.textContent='';return;}
+  if(!Sync.user){el.textContent='';return;}
+  el.innerHTML=`${Sync.pending?'⏳ opslaan…':'☁️ opgeslagen'} · ${esc(Sync.user.name||Sync.user.email)}`;
+}
+const FORMSEL='#app [id^="f_"],#app [id^="a_"],#app [id^="b_"],#app [id^="tw_"]';
+function render(opts){
+  pendingRemote=false;syncInfo();
+  const keep=opts&&opts.keepForm?{vals:[...document.querySelectorAll(FORMSEL)].filter(e=>e.type!=='file').map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]),mom:[...document.querySelectorAll('#momfields input')].map(i=>i.value)}:null;
+  if(ONLINE&&Sync.phase!=='ready'){
+    document.getElementById('tabs').innerHTML='';
+    document.getElementById('app').innerHTML=gateHTML();return;
+  }
+  document.getElementById('tabs').innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${n}</button>`).join('');
+  const app=document.getElementById('app');
+  app.innerHTML=({planning:vPlanning,overzicht:vOverzicht,stof:vStof,toetsen:vToetsen,acts:vActs,inst:vInst}[tab])();
+  if(keep){
+    for(const[id,v]of keep.vals){const e=document.getElementById(id);if(e){if(e.type==='checkbox')e.checked=v;else e.value=v;}}
+  }
+  if(tab==='toetsen'){updMomFields();if(keep)document.querySelectorAll('#momfields input').forEach((e,i)=>{if(keep.mom[i]!=null)e.value=keep.mom[i];});}
+  if(tab==='acts')updActForm();
+}
+/* wijziging van iemand anders: niet tekenen terwijl je aan het typen bent */
+function busyTyping(){
+  const a=document.activeElement;
+  return document.getElementById('mvdlg').open||(a&&a.matches('input,textarea,select')&&a.closest('#app'));
+}
+function remoteRender(){if(busyTyping()){pendingRemote=true;return;}render({keepForm:true});}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRemote&&!busyTyping())render({keepForm:true});},250));
+window.App={toRemote,fromRemote,render,remoteRender,syncInfo,Sync,DEFAULT,clone};
+function setTab(k){tab=k;history.replaceState(null,'','#'+k);render();window.scrollTo(0,0);}
+
+/* ===================== Weekplanning ===================== */
+function boxHTML(s,interactive){
+  const on=s.done;
+  return interactive
+    ?`<button class="box ${on?'on':''}" data-done="${s.key}" title="Afvinken">${on?'✓':''}</button>`
+    :`<span class="box ${on?'on':''}">${on?'✓':''}</span>`;
+}
+function dayHTML(date,P,interactive){
+  const w=wd(date),tw=inTW(date),today=todayS();
+  const sess=P.sessions.filter(s=>s.date===date);
+  const acts=actsOn(date);
+  const tests=S.tests.filter(t=>t.date===date);
+  const total=sess.reduce((a,s)=>a+s.dur,0);
+  const rows=[];
+  tests.forEach(t=>rows.push({o:-1,h:`<tr class="test"><td class="c">🎯</td><td class="t"></td><td><span class="chip" style="background:${V(t.vak).c}">${V(t.vak).a}</span> ${typeName(t.type).toUpperCase()} ${esc(t.vak)}</td></tr>`}));
+  acts.forEach(a=>rows.push({o:a.s,h:`<tr class="act"><td class="c"></td><td class="t">${a.allDay?'hele dag':fm(a.s)+'<br>'+fm(a.e)}</td><td>${esc(a.name)}</td></tr>`}));
+  const blk=blockOn(date);
+  sess.forEach(s=>rows.push({o:s.start??2000,h:`<tr class="${s.done?'isdone':''} ${s.over?'over':''} ${interactive?'mv':''}" ${interactive?`draggable="true" data-open="${s.key}" title="Klik of sleep om te verschuiven"`:''}><td class="c">${boxHTML(s,interactive)}</td><td class="t">${s.start==null?'?':fm(s.start)+'<br>'+fm(s.end)}</td><td class="txt"><span class="chip" style="background:${V(s.vak).c}">${V(s.vak).a}</span> <b>${momentLabel(s.kind,s.k)}</b> <span class="tag" style="color:${V(s.vak).c}">${typeName(s.type)} ${fmtShort(s.tdate).slice(3)}</span>${s.over?' ⚠️':''}${s.moved?' 📌':''}<br>${esc(s.text)}</td></tr>`}));
+  rows.sort((a,b)=>a.o-b.o);
+  return `<div class="day ${date===today?'today':''} ${tw&&w>=1&&w<=5?'tw':''} ${blk?'blocked':''}" ${interactive?`data-drop="${date}"`:''}>
+    <div class="dh">${DAG[w]} ${pd(date).getDate()} ${MND[pd(date).getMonth()]}${tw&&w>=1&&w<=5?' · toetsweek':''}${blk?' · 🚫 '+esc(blk.name):''}<span class="tot">${total?'leren: '+hrs(total):''}</span></div>
+    ${rows.length?`<table>${rows.map(r=>r.h).join('')}<tbody class="notes"><tr><td class="c"><span class="box"></span></td><td></td><td></td></tr><tr><td class="c"><span class="box"></span></td><td></td><td></td></tr></tbody></table>`:`<div class="empty">Niets gepland</div><table><tbody class="notes"><tr><td class="c"><span class="box"></span></td><td></td><td></td></tr><tr><td class="c"><span class="box"></span></td><td></td><td></td></tr></tbody></table>`}
+  </div>`;
+}
+function weekHTML(mon,P,interactive){
+  const end=addDays(mon,6);
+  const tests=S.tests.filter(t=>t.date>=mon&&t.date<=end).sort((a,b)=>a.date.localeCompare(b.date));
+  const total=P.sessions.filter(s=>s.date>=mon&&s.date<=end).reduce((a,s)=>a+s.dur,0);
+  const doneMin=P.sessions.filter(s=>s.date>=mon&&s.date<=end&&s.done).reduce((a,s)=>a+s.dur,0);
+  return `<div class="phead"><h1>Aanvalsplan week ${isoWeek(mon)}</h1><span>${fmt(mon)} t/m ${fmt(end)} · ${hrs(total)} leren gepland · vink af wat klaar is ✓</span></div>
+  <div class="weekgrid">${[0,1,2,3,4,5,6].map(i=>dayHTML(addDays(mon,i),P,interactive)).join('')}
+    <div class="day"><div class="dh">Toetsen deze week<span class="tot">${total?hrs(doneMin)+' van '+hrs(total)+' klaar':''}</span></div>
+      <table>${tests.length?tests.map(t=>`<tr><td class="c">🎯</td><td class="t">${fmtShort(t.date)}</td><td><span class="chip" style="background:${V(t.vak).c}">${V(t.vak).a}</span> ${typeName(t.type)} ${esc(t.vak)}${t.weging?` · weging ${esc(t.weging)}`:''}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">Geen toetsen deze week</td></tr>'}
+      <tbody class="notes"><tr><td colspan="3"><b>Doelen / notities:</b></td></tr><tr><td colspan="3"></td></tr><tr><td colspan="3"></td></tr><tr><td colspan="3"></td></tr></tbody></table>
+    </div>
+  </div>`;
+}
+function warnHTML(P){
+  if(!P.warn.length)return S.tests.some(t=>t.date>todayS())?`<div class="okbox noprint">✅ Alles past in de planning.</div>`:'';
+  return `<div class="warnbox noprint"><b>⚠️ Let op</b><ul>${P.warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`;
+}
+function vPlanning(){
+  const P=plan(),t=todayS(),tm1=addDays(t,1);
+  const up=P.sessions.filter(s=>s.date===t||s.date===tm1);
+  const isCur=weekStart===mondayOf(t);
+  return `${warnHTML(P)}
+  <div class="card vandaag noprint"><h2>Vandaag en morgen</h2>${up.length?`<div class="list">${up.map(s=>`<div class="item">${boxHTML(s,true)}<div class="main"><b>${s.date===t?'Vandaag':'Morgen'} ${s.start!=null?fm(s.start)+'–'+fm(s.end):''}</b> · <span class="chip" style="background:${V(s.vak).c}">${V(s.vak).a}</span> ${esc(s.vak)} – ${momentLabel(s.kind,s.k)} (${hrs(s.dur)})<div class="sub">${esc(s.text)}</div></div><button class="btn sec small" data-open="${s.key}">Verschuif</button></div>`).join('')}</div>`:'<div class="hint">Geen leermomenten vandaag of morgen.</div>'}</div>
+  <div class="weekhead noprint">
+    <button class="btn sec" data-week="-7">‹ Vorige</button>
+    <h2>Week ${isoWeek(weekStart)} <span style="font-weight:400;color:var(--muted);font-size:15px">${fmt(weekStart)} – ${fmt(addDays(weekStart,6))}</span></h2>
+    <button class="btn sec" data-week="7">Volgende ›</button>
+    ${isCur?'':'<button class="btn sec" data-week="0">Deze week</button>'}
+    <span class="spacer"></span>
+    <button class="btn" data-print="landscape">🖨️ Print deze week (A4)</button>
+  </div>
+  <p class="hint noprint">Tip: klik op een leermoment om de dag of tijd te veranderen, of sleep het naar een andere dag. Verschoven momenten krijgen een 📌.</p>
+  ${weekHTML(weekStart,P,true)}`;
+}
+
+/* ===================== Wekenoverzicht ===================== */
+function gridHTML(start,weeks,P,interactive){
+  const today=todayS(),end=addDays(start,weeks*7-1);
+  let rows='';
+  for(let i=0;i<weeks*7;i++){
+    const d=addDays(start,i),w=wd(d),tw=inTW(d)&&w>=1&&w<=5;
+    const sess=P.sessions.filter(s=>s.date===d);
+    const tot=sess.reduce((a,s)=>a+s.dur,0),max=dayCfg(d).m*60;
+    const blk=blockOn(d);
+    const acts=(blk?`<b>🚫 ${esc(blk.name)}</b> `:'')+actsOn(d).map(a=>esc(a.name)).join(', ');
+    rows+=`<tr class="${w===0||w===6?'we':''} ${w===1?'mon':''} ${tw?'tw':''} ${d===today?'istoday':''} ${blk?'blocked':''}"><td class="dag">${w===1||i===0?`<b>wk ${isoWeek(d)}</b> `:''}${fmtShort(d)}</td><td class="act">${acts}</td>`;
+    for(const v of VAKKEN){
+      const t=S.tests.filter(x=>x.date===d&&x.vak===v.n);
+      const ss=sess.filter(s=>s.vak===v.n);
+      const inner=ss.map(s=>`<span class="cellsess ${s.done?'done':''} ${interactive?'mv':''}" style="background:${v.c}22;color:${v.c}" title="${esc(s.text)}${interactive?' – klik of sleep om te verschuiven':''}" ${interactive?`draggable="true" data-open="${s.key}"`:''}>${momentShort(s.kind,s.k)} ${s.dur/60}u${s.moved?'📌':''}</span>`).join('');
+      const dz=interactive?` data-drop="${d}"`:'';
+      rows+=t.length?`<td class="toets"${dz}>${t.map(x=>x.type==='SO'?'SO':'TOETS').join('/')}${inner}</td>`:`<td${dz}>${inner}</td>`;
+    }
+    rows+=`<td class="som ${tot>max?'over':''}">${tot?tot/60:''}</td></tr>`;
+  }
+  return `<div class="phead"><h1>Wekenoverzicht</h1><span>${fmt(start)} t/m ${fmt(end)} · L = leren, H = herhalen (dag vóór de toets) · getal = uren</span></div>
+  <div class="tablewrap"><table class="grid4"><thead><tr><th>Dag</th><th>Activiteit</th>${VAKKEN.map(v=>`<th title="${v.n}">${v.a}</th>`).join('')}<th>Uren</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function vOverzicht(){
+  const P=plan();
+  return `${warnHTML(P)}<div class="weekhead noprint">
+    <button class="btn sec" data-grid="-7">‹</button>
+    <h2>Wekenoverzicht</h2>
+    <button class="btn sec" data-grid="7">›</button>
+    <select id="gridWeeks" style="width:auto">${[2,3,4,6,8].map(n=>`<option value="${n}" ${n===gridWeeks?'selected':''}>${n} weken</option>`).join('')}</select>
+    <span class="spacer"></span>
+    <button class="btn" data-print="portrait">🖨️ Print (A4)</button>
+  </div>
+  <p class="hint noprint">Zoals het Excel-overzicht: per dag per vak wat er geleerd wordt. Donkere vakjes zijn de toetsdagen. Kolom “Uren” wordt oranje als een dag boven het maximum komt. Klik op een leermoment of sleep het naar een andere dag om het te verschuiven.</p>
+  ${gridHTML(gridStart,gridWeeks,P,true)}`;
+}
+
+/* ===================== Stof per toets ===================== */
+function stofHTML(P,interactive,from){
+  const tests=S.tests.filter(t=>t.date>=from).sort((a,b)=>a.date.localeCompare(b.date));
+  if(!tests.length)return `<div class="hint">Nog geen komende toetsen. Vul ze in bij “Toetsen invullen”.</div>`;
+  return `<div class="phead"><h1>Leerstof per toets</h1><span>vanaf ${fmt(from)} · vink elk leermoment af als het klaar is</span></div>
+  <div class="stof">${tests.map(t=>{
+    const v=V(t.vak),ss=P.sessions.filter(s=>s.testId===t.id).sort(bySessDate);
+    return `<div class="toets" style="border-left-color:${v.c}">
+      <h3><span class="chip" style="background:${v.c}">${v.a}</span> ${esc(t.vak)} – ${typeName(t.type)} <span style="font-weight:400">op ${DAGL[wd(t.date)]} ${pd(t.date).getDate()} ${MND[pd(t.date).getMonth()]}</span>${t.weging?`<span class="tag" style="color:#555">weging ${esc(t.weging)}</span>`:''}${inTW(t.date)?'<span class="tag" style="color:#7a2e8e">toetsweek</span>':''}${t.extra?`<span class="tag" style="color:#b54708">+${t.extra} extra uur</span>`:''}${interactive?extraBtns(t):''}</h3>
+      ${t.stof?`<div class="stoftxt">${esc(t.stof)}</div>`:''}
+      <table><tr><th></th><th>Wanneer</th><th>Moment</th><th>Wat (+ hoe)</th></tr>
+      ${ss.map(s=>`<tr><td class="c">${s.unplaced?'⚠️':boxHTML(s,interactive)}</td><td style="white-space:nowrap">${s.date?fmtShort(s.date)+(s.start!=null?' '+fm(s.start):''):'<i>past niet</i>'}${s.moved?' 📌':''}${interactive&&s.date?` <button class="btn sec small noprint" data-open="${s.key}">verschuif</button>`:''}</td><td style="white-space:nowrap">${momentLabel(s.kind,s.k)} · ${hrs(s.dur)}</td><td>${esc(s.text)}</td></tr>`).join('')}
+      </table></div>`;}).join('')}</div>`;
+}
+function vStof(){
+  const P=plan();
+  return `<div class="weekhead noprint"><h2>Stof per toets</h2><span class="spacer"></span><button class="btn" data-print="portrait">🖨️ Print (A4)</button></div>${stofHTML(P,true,todayS())}`;
+}
+
+/* ===================== Toetsen invullen ===================== */
+function testItem(t,P,past){
+  const v=V(t.vak),ss=P.sessions.filter(s=>s.testId===t.id).sort(bySessDate);
+  return `<div class="item" style="border-left:5px solid ${v.c}">
+    <div class="main"><b>${esc(t.vak)}</b> – ${typeName(t.type)} op ${fmt(t.date)}${t.weging?` · weging ${esc(t.weging)}`:''}${inTW(t.date)?' · <span style="color:#7a2e8e">toetsweek</span>':''}${past?'':` · totaal ${hrs(ss.reduce((a,s)=>a+s.dur,0))}${t.extra?` (waarvan ${t.extra} extra)`:''}`}
+      ${t.stof?`<div class="sub">${esc(t.stof)}</div>`:'<div class="sub" style="color:var(--warn)">Nog geen stof ingevuld</div>'}
+      ${past?'':`<ul class="moms">${ss.map(s=>`<li>${s.done?'✅':s.unplaced?'⚠️':'▫️'} ${momentLabel(s.kind,s.k)}: ${s.date?fmt(s.date)+(s.start!=null?' '+fm(s.start):''):'<i>past niet</i>'}</li>`).join('')}</ul>`}
+    </div>
+    <div class="row">${past?'':extraBtns(t)}${past?`<label style="margin:0">Cijfer</label><input style="width:70px" data-cijfer="${t.id}" value="${esc(t.cijfer||'')}">`:''}
+      <button class="btn sec small" data-edit="${t.id}">Bewerken</button><button class="btn danger small" data-del="${t.id}">Verwijder</button></div>
+  </div>`;
+}
+function vToetsen(){
+  const P=plan(),today=todayS();
+  const t=editTest?S.tests.find(x=>x.id===editTest):null;
+  const up=S.tests.filter(x=>x.date>=today).sort((a,b)=>a.date.localeCompare(b.date));
+  const past=S.tests.filter(x=>x.date<today).sort((a,b)=>b.date.localeCompare(a.date));
+  return `${warnHTML(P)}
+  <div class="card" id="testform"><h2>${t?'Toets bewerken':'Nieuwe SO of toets'}</h2>
+    <div class="grid">
+      <div><label>Vak</label><select id="f_vak">${VAKKEN.map(v=>`<option ${t&&t.vak===v.n?'selected':''}>${v.n}</option>`).join('')}</select></div>
+      <div><label>Datum van de toets</label><input type="date" id="f_date" value="${t?t.date:''}"></div>
+      <div><label>Soort</label><select id="f_type"><option value="SO" ${t&&t.type==='SO'?'selected':''}>SO (3× leren: 1+1+1 uur)</option><option value="PW" ${t&&t.type==='PW'?'selected':''}>Toets / proefwerk (4×: 1+1+1+2 uur)</option></select></div>
+      <div><label>Weging (optioneel)</label><input id="f_weging" value="${t?esc(t.weging||''):''}" placeholder="bv. 2x"></div>
+      <div><label>Extra uren (bij achterstand)</label><select id="f_extra">${[...Array(MAXEXTRA+1).keys()].map(n=>`<option value="${n}" ${(t?+t.extra||0:0)===n?'selected':''}>${n===0?'geen':'+'+n+' uur'}</option>`).join('')}</select></div>
+      <div class="wide"><label>Opgegeven stof – zet elk onderdeel op een eigen regel</label><textarea id="f_stof" placeholder="bv.&#10;H3 par. 3.1 t/m 3.3&#10;Woordjes lijst 5&#10;Grammatica blz. 40-42">${t?esc(t.stof||''):''}</textarea></div>
+    </div>
+    <h3>Wat leer je per moment?</h3>
+    <p class="hint">Automatisch verdeeld over de leermomenten (de regels van de stof worden eerlijk verdeeld). Typ iets in een vakje om het aan te passen – zet er ook bij <i>hoe</i> je het leert (samenvatten, flashcards, opgaven maken…).</p>
+    <div id="momfields"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="saveTest">${t?'Opslaan':'Toevoegen'}</button>${t?'<button class="btn sec" id="cancelTest">Annuleren</button>':''}</div>
+  </div>
+  <div class="card"><h2>Komende toetsen (${up.length})</h2>${up.length?`<div class="list">${up.map(x=>testItem(x,P,false)).join('')}</div>`:'<div class="hint">Nog niets ingevuld.</div>'}</div>
+  <div class="card"><h2>Toetsweken</h2>
+    <p class="hint">In een toetsweek zijn de middagen vrij, dus kan er op schooldagen tot ${S.settings.tw.m} uur geleerd worden (aan te passen bij Instellingen).</p>
+    <div class="list">${S.tw.slice().sort((a,b)=>a.from.localeCompare(b.from)).map(w=>`<div class="item"><div class="main"><b>${esc(w.name||'Toetsweek')}</b>: ${fmt(w.from)} t/m ${fmt(w.to)}</div><button class="btn danger small" data-deltw="${w.id}">Verwijder</button></div>`).join('')}</div>
+    <div class="grid" style="margin-top:10px"><div><label>Naam</label><input id="tw_name" placeholder="bv. Toetsweek 2"></div><div><label>Eerste dag</label><input type="date" id="tw_from"></div><div><label>Laatste dag</label><input type="date" id="tw_to"></div><div><button class="btn" id="addTW">Toetsweek toevoegen</button></div></div>
+  </div>
+  ${past.length?`<div class="card"><details><summary>Afgelopen toetsen (${past.length}) – cijfers noteren</summary><div class="list" style="margin-top:10px">${past.map(x=>testItem(x,P,true)).join('')}</div></details></div>`:''}`;
+}
+function updMomFields(){
+  const el=document.getElementById('momfields');if(!el)return;
+  const type=document.getElementById('f_type').value,stof=document.getElementById('f_stof').value,extra=+document.getElementById('f_extra').value;
+  const prev=[...el.querySelectorAll('input')].map(i=>i.value),prevType=el.dataset.type;
+  const t=editTest?S.tests.find(x=>x.id===editTest):null;
+  let vals=prev.length?prev:(t&&t.type===type&&t.mt?t.mt:[]);
+  if(prev.length&&prevType&&prevType!==type){ // SO <-> toets: herhalen en extra uren meenemen
+    const ho=hIndex(prevType),hn=hIndex(type);
+    vals=[];for(let i=0;i<hn;i++)vals[i]=i<ho?prev[i]:'';vals[hn]=prev[ho];prev.slice(ho+1).forEach((v,i)=>vals[hn+1+i]=v);
+  }
+  el.dataset.type=type;
+  const ms=momentsFor(type,extra),auto=autoTexts(stof,type,extra);
+  el.innerHTML=ms.map((m,k)=>`<div class="momfield"><span>${momentLabel(m.kind,k)} · ${hrs(m.dur)}${m.kind==='H'?'<br>(dag vóór de toets)':''}</span><input data-mom="${k}" placeholder="${esc(auto[k])}" value="${esc(vals[k]||'')}"></div>`).join('');
+}
+function saveTest(){
+  const g=id=>document.getElementById(id).value;
+  const date=g('f_date');if(!date){alert('Vul de datum van de toets in.');return;}
+  const mt=[...document.querySelectorAll('#momfields input')].map(i=>i.value.trim());
+  const data={vak:g('f_vak'),type:g('f_type'),date,weging:g('f_weging').trim(),stof:g('f_stof').trim(),mt,extra:+g('f_extra')};
+  if(editTest){
+    const t=S.tests.find(x=>x.id===editTest);
+    if(t.type===data.type)dropExtraKeys(t,data.extra);
+    if(t.type!==data.type){Object.keys(S.done).forEach(k=>{if(k.startsWith(t.id+':'))delete S.done[k];});Object.keys(S.moves).forEach(k=>{if(k.startsWith(t.id+':'))delete S.moves[k];});}
+    Object.assign(t,data);
+  } else S.tests.push({id:uid(),...data});
+  editTest=null;save();render();
+}
+
+function dropExtraKeys(t,n){
+  // bij minder extra uren: afvinkingen/verschuivingen van de weggevallen uren opruimen
+  const max=hIndex(t.type)+n;
+  for(const o of [S.done,S.moves])Object.keys(o).forEach(k=>{const[id,i]=k.split(':');if(id===t.id&&+i>max)delete o[k];});
+}
+function changeExtra(id,delta){
+  const t=S.tests.find(x=>x.id===id);if(!t)return;
+  const n=Math.max(0,Math.min(MAXEXTRA,(+t.extra||0)+delta));
+  if(n===(+t.extra||0))return;
+  if(delta<0){
+    // haal het laatste extra uur weg dat nog niet is afgevinkt
+    const h=hIndex(t.type),ks=[...Array(+t.extra).keys()].map(i=>h+1+i);
+    const open=ks.filter(k=>!S.done[t.id+':'+k]);
+    if(!open.length){toast('Alle extra uren zijn al afgevinkt.');return;}
+    const rm=open[open.length-1],last=ks[ks.length-1];
+    if(rm!==last){for(const o of [S.done,S.moves]){if(o[t.id+':'+last])o[t.id+':'+rm]=o[t.id+':'+last];else delete o[t.id+':'+rm];}if(t.mt){t.mt[rm]=t.mt[last];}}
+    if(t.mt)t.mt.length=Math.min(t.mt.length,last);
+  }
+  t.extra=n;dropExtraKeys(t,n);save();render();
+  toast(`${t.vak} ${typeName(t.type)}: ${n?n+' extra uur ingepland':'geen extra uren meer'}.`);
+}
+function extraBtns(t){
+  if(t.date<=todayS())return '';
+  const n=+t.extra||0;
+  return `<span class="extra noprint"><button class="btn sec small" data-extra="${t.id}" data-d="1" title="Extra uur leren inplannen">＋ extra uur</button>${n?`<button class="btn sec small" data-extra="${t.id}" data-d="-1" title="Extra uur weghalen">－</button>`:''}</span>`;
+}
+
+/* ===================== Activiteiten ===================== */
+function vActs(){
+  const a=editAct?S.acts.find(x=>x.id===editAct):null;
+  const week=S.acts.filter(x=>x.kind==='week').sort((x,y)=>((+x.wd+6)%7)-((+y.wd+6)%7)||(x.start||'').localeCompare(y.start||''));
+  const once=S.acts.filter(x=>x.kind!=='week').sort((x,y)=>x.date.localeCompare(y.date));
+  const desc=x=>x.kind==='week'
+    ?`elke ${DAGL[x.wd]} ${x.allDay?'(hele dag)':x.start+'–'+x.end}${x.from?' vanaf '+fmt(x.from):''}${x.to?' t/m '+fmt(x.to):''}${x.notTW?' · niet in toetsweek':''}`
+    :`${fmt(x.date)}${x.dateTo&&x.dateTo!==x.date?' t/m '+fmt(x.dateTo):''} ${x.allDay?'(hele dag)':x.start+'–'+x.end}`;
+  const item=x=>`<div class="item"><div class="main"><b>${esc(x.name)}</b> · ${desc(x)}</div><button class="btn sec small" data-editact="${x.id}">Bewerken</button><button class="btn danger small" data-delact="${x.id}">Verwijder</button></div>`;
+  const blocks=(S.blocks||[]).slice().sort((x,y)=>x.from.localeCompare(y.from));
+  return `<div class="card"><h2>🚫 Geblokkeerde dagen</h2>
+    <p class="hint">Vakantie met de familie, een feestdag waarop jullie weg zijn… Op deze dagen wordt niets gepland. Valt de dag vóór een toets erin, dan wordt het herhalen zo laat mogelijk daarvoor gepland.</p>
+    <div class="list">${blocks.map(b=>`<div class="item"><div class="main"><b>${esc(b.name)}</b>: ${fmt(b.from)}${b.to&&b.to!==b.from?' t/m '+fmt(b.to):''}</div><button class="btn danger small" data-delblock="${b.id}">Verwijder</button></div>`).join('')}</div>
+    <div class="grid" style="margin-top:10px"><div><label>Reden</label><input id="b_name" placeholder="bv. Skivakantie, Koningsdag"></div><div><label>Eerste dag</label><input type="date" id="b_from"></div><div><label>Laatste dag (leeg = 1 dag)</label><input type="date" id="b_to"></div><div><button class="btn" id="addBlock">Blokkeren</button></div></div>
+  </div>
+  <div class="card"><h2>${a?'Activiteit bewerken':'Activiteit toevoegen'}</h2>
+    <p class="hint">Hockey, zeilen, pianoles… Op deze tijden wordt geen leermoment gepland (met ${S.settings.pause} min. pauze ervoor en erna). Neem reistijd mee in de tijden.</p>
+    <div class="grid">
+      <div><label>Wat</label><input id="a_name" list="actnames" value="${a?esc(a.name):''}" placeholder="bv. Hockeytraining"><datalist id="actnames"><option>Hockeytraining<option>Hockeywedstrijd<option>Zeilen<option>Pianoles<option>Vrije dag</datalist></div>
+      <div><label>Herhaling</label><select id="a_kind"><option value="week" ${!a||a.kind==='week'?'selected':''}>Elke week</option><option value="once" ${a&&a.kind==='once'?'selected':''}>Eén keer / losse datum</option></select></div>
+      <div class="k-week"><label>Dag</label><select id="a_wd">${[1,2,3,4,5,6,0].map(i=>`<option value="${i}" ${a&&+a.wd===i?'selected':''}>${DAGL[i]}</option>`).join('')}</select></div>
+      <div class="k-once"><label>Datum</label><input type="date" id="a_date" value="${a&&a.date||''}"></div>
+      <div class="k-once"><label>t/m datum (bij meerdere dagen)</label><input type="date" id="a_dateTo" value="${a&&a.dateTo||''}"></div>
+      <div class="k-time"><label>Van</label><input type="time" id="a_start" value="${a?a.start||'':''}"></div>
+      <div class="k-time"><label>Tot</label><input type="time" id="a_end" value="${a?a.end||'':''}"></div>
+      <div><label><input type="checkbox" id="a_allDay" ${a&&a.allDay?'checked':''}> Hele dag (geen leren)</label></div>
+      <div class="k-week"><label>Geldt vanaf (optioneel)</label><input type="date" id="a_from" value="${a&&a.from||''}"></div>
+      <div class="k-week"><label>Geldt tot (optioneel)</label><input type="date" id="a_to" value="${a&&a.to||''}"></div>
+      <div class="k-week"><label><input type="checkbox" id="a_notTW" ${a&&a.notTW?'checked':''}> Niet in de toetsweek</label></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="saveAct">${a?'Opslaan':'Toevoegen'}</button>${a?'<button class="btn sec" id="cancelAct">Annuleren</button>':''}</div>
+  </div>
+  <div class="card"><h2>Elke week</h2>${week.length?`<div class="list">${week.map(item).join('')}</div>`:'<div class="hint">Nog niets.</div>'}</div>
+  <div class="card"><h2>Losse data</h2>${once.length?`<div class="list">${once.map(item).join('')}</div>`:'<div class="hint">Nog niets. Bijvoorbeeld een hockeywedstrijd, zeilwedstrijd of een vrije dag.</div>'}</div>`;
+}
+function updActForm(){
+  const k=document.getElementById('a_kind');if(!k)return;
+  const allDay=document.getElementById('a_allDay').checked;
+  document.querySelectorAll('.k-week').forEach(e=>e.style.display=k.value==='week'?'':'none');
+  document.querySelectorAll('.k-once').forEach(e=>e.style.display=k.value==='once'?'':'none');
+  document.querySelectorAll('.k-time').forEach(e=>e.style.display=allDay?'none':'');
+}
+function saveAct(){
+  const g=id=>document.getElementById(id);
+  const a={name:g('a_name').value.trim()||'Activiteit',kind:g('a_kind').value,allDay:g('a_allDay').checked,start:g('a_start').value,end:g('a_end').value};
+  if(a.kind==='week'){Object.assign(a,{wd:+g('a_wd').value,from:g('a_from').value,to:g('a_to').value,notTW:g('a_notTW').checked});}
+  else{a.date=g('a_date').value;a.dateTo=g('a_dateTo').value;if(!a.date){alert('Vul een datum in.');return;}}
+  if(!a.allDay&&(!a.start||!a.end||a.end<=a.start)){alert('Vul een begin- en eindtijd in (of kies “hele dag”).');return;}
+  if(editAct)Object.assign(S.acts.find(x=>x.id===editAct),a);else S.acts.push({id:uid(),...a});
+  editAct=null;save();render();
+}
+
+/* ===================== Instellingen ===================== */
+function vInst(){
+  const st=S.settings,row=(lbl,id,c)=>`<tr><td>${lbl}</td><td><input type="time" data-set="${id}.s" value="${c.s}"></td><td><input type="time" data-set="${id}.e" value="${c.e}"></td><td><input type="number" min="0" max="8" step="0.5" data-set="${id}.m" value="${c.m}" style="width:80px"></td></tr>`;
+  return `<div class="card"><h2>Leertijd per dag</h2>
+    <p class="hint">Tussen welke tijden mag er geleerd worden, en hoeveel uur maximaal? Een gewone schooldag: max. 2 uur (2× 1 uur). Wil ze een vaste vrije dag? Zet het maximum op 0. Het herhaalmoment op de dag vóór een toets wordt altijd ingepland, ook als dat boven het maximum komt – dan krijg je een waarschuwing.</p>
+    <div class="tablewrap"><table class="stof" style="max-width:620px"><tr><th>Dag</th><th>Vanaf</th><th>Tot</th><th>Max. uren</th></tr>
+    ${[1,2,3,4,5,6,0].map(i=>row(DAGL[i],'days.'+i,st.days[i])).join('')}
+    ${row('<b>schooldag in toetsweek</b>','tw',st.tw)}</table></div>
+    <div class="grid" style="max-width:620px;margin-top:10px"><div><label>Pauze tussen blokken / rond activiteiten (minuten)</label><input type="number" min="0" max="60" step="5" data-set="pause" value="${st.pause}"></div></div>
+  </div>
+  ${ONLINE?`<div class="card"><h2>Online samenwerken</h2>
+    <p class="hint">Je bent ingelogd als <b>${esc(Sync.user?Sync.user.email:'')}</b>. Alles wat je invult of afvinkt wordt meteen online opgeslagen en is zichtbaar voor iedereen die toegang heeft, op elke computer en telefoon.</p>
+    <button class="btn sec" id="logoutBtn">Uitloggen</button></div>`:`<div class="card"><h2>Online samenwerken</h2><p class="hint">Deze versie bewaart alles alleen op deze computer. Online delen is nog niet ingesteld (zie INSTALLATIE.md).</p></div>`}
+  <div class="card"><h2>Op de telefoon bekijken</h2>
+    <p class="hint">${ONLINE?'Online kun je de website gewoon op de telefoon openen (zet hem op het beginscherm via Deel → “Zet op beginscherm”). Onderstaande knop maakt een los bestand dat ook zonder internet werkt.':''} Maakt een los bestand met de planning van deze en volgende week plus de stof per toets. Stuur het via AirDrop of iCloud Drive naar de telefoon en open het daar. (Afvinken doe je in de app op de computer, of op de geprinte versie.) Tip: met Afdrukken → “Bewaar als PDF” kan het ook als PDF.</p>
+    <button class="btn" id="exportPhone">📱 Telefoonversie downloaden</button>
+  </div>
+  <div class="card"><h2>Back-up</h2>
+    <p class="hint">${ONLINE?'Download af en toe een back-up voor de zekerheid. Met “terugzetten” zet je een back-up (bijvoorbeeld van de oude versie op de computer) online; dat vervangt wat er nu online staat.':'Alles wordt bewaard in deze browser op deze computer. Maak af en toe een back-up, of gebruik hem om de gegevens naar een andere computer/browser te verhuizen.'}</p>
+    <div class="row"><button class="btn sec" id="exportJSON">⬇️ Back-up downloaden</button><label class="btn sec" style="margin:0;color:var(--accent)">⬆️ Back-up terugzetten<input type="file" id="importJSON" accept=".json,application/json" style="display:none"></label><span class="spacer"></span><button class="btn danger" id="resetAll">Alles wissen</button></div>
+  </div>`;
+}
+function download(name,text,type){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+}
+function exportPhone(){
+  const P=plan(),t=todayS(),mon=mondayOf(t);
+  const css=document.getElementById('appcss').textContent;
+  const body=`<div class="page"><p class="hint">Bijgewerkt op ${fmt(t)} om ${fm(new Date().getHours()*60+new Date().getMinutes())}</p>${warnHTML(P).replace('noprint','')}</div>
+    <div class="page"><h2>Week ${isoWeek(mon)}</h2>${weekHTML(mon,P,false)}</div>
+    <div class="page"><h2>Week ${isoWeek(addDays(mon,7))}</h2>${weekHTML(addDays(mon,7),P,false)}</div>
+    <div class="page"><h2>Stof per toets</h2>${stofHTML(P,false,t)}</div>`;
+  download(`planning-${t}.html`,`<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Planning ${fmt(t)}</title><style>${css}</style></head><body class="static"><main>${body}</main></body></html>`,'text/html');
+}
+
+/* ===================== events ===================== */
+function doPrint(orient){
+  document.getElementById('pagecss').textContent=`@page{size:A4 ${orient};margin:${orient==='landscape'?'8mm':'10mm'}}`;
+  window.print();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,[data-tab]');
+  if(!b){const o=e.target.closest('[data-open]');if(o)openMove(o.dataset.open);return;}
+  if(b.closest('dialog'))return;
+  const d=b.dataset;
+  if(d.tab)return setTab(d.tab);
+  if(d.done)return toggleDone(d.done);
+  if(d.week!==undefined){weekStart=+d.week===0?mondayOf(todayS()):addDays(weekStart,+d.week);return render();}
+  if(d.grid!==undefined){gridStart=addDays(gridStart,+d.grid);return render();}
+  if(d.print)return doPrint(d.print);
+  if(d.edit){editTest=d.edit;render();document.getElementById('testform').scrollIntoView({behavior:'smooth'});return;}
+  if(d.del){const t=S.tests.find(x=>x.id===d.del);if(confirm(`${t.vak} ${typeName(t.type)} van ${fmt(t.date)} verwijderen?`)){S.tests=S.tests.filter(x=>x.id!==d.del);Object.keys(S.done).forEach(k=>{if(k.startsWith(d.del+':'))delete S.done[k];});Object.keys(S.moves).forEach(k=>{if(k.startsWith(d.del+':'))delete S.moves[k];});if(editTest===d.del)editTest=null;save();render();}return;}
+  if(d.extra)return changeExtra(d.extra,+d.d);
+  if(d.open)return openMove(d.open);
+  if(d.delblock){S.blocks=S.blocks.filter(x=>x.id!==d.delblock);save();return render();}
+  if(d.deltw){S.tw=S.tw.filter(x=>x.id!==d.deltw);save();return render();}
+  if(d.editact){editAct=d.editact;render();window.scrollTo(0,0);return;}
+  if(d.delact){if(confirm('Activiteit verwijderen?')){S.acts=S.acts.filter(x=>x.id!==d.delact);save();render();}return;}
+  switch(b.id){
+    case 'saveTest':return saveTest();
+    case 'cancelTest':editTest=null;return render();
+    case 'saveAct':return saveAct();
+    case 'cancelAct':editAct=null;return render();
+    case 'addTW':{const f=document.getElementById('tw_from').value,t=document.getElementById('tw_to').value;if(!f||!t||t<f){alert('Vul een geldige eerste en laatste dag in.');return;}S.tw.push({id:uid(),name:document.getElementById('tw_name').value.trim()||'Toetsweek',from:f,to:t});save();return render();}
+    case 'addBlock':{const f=document.getElementById('b_from').value,t=document.getElementById('b_to').value||f;if(!f||t<f){alert('Vul een geldige eerste (en laatste) dag in.');return;}S.blocks.push({id:uid(),name:document.getElementById('b_name').value.trim()||'Geblokkeerd',from:f,to:t});save();return render();}
+    case 'exportPhone':return exportPhone();
+    case 'exportJSON':return download(`toetsplanner-backup-${todayS()}.json`,JSON.stringify(S,null,1),'application/json');
+    case 'loginBtn':return Sync.login&&Sync.login();
+    case 'logoutBtn':return Sync.logout&&Sync.logout();
+    case 'resetAll':if(confirm('Echt alles wissen? Maak eerst een back-up als je twijfelt.')&&confirm('Zeker weten?')){S=clone(DEFAULT);save();render();}return;
+  }
+});
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.id==='f_stof')return updMomFields();
+  if(el.dataset.cijfer){const t=S.tests.find(x=>x.id===el.dataset.cijfer);t.cijfer=el.value;save();}
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.id==='f_type'||el.id==='f_extra')return updMomFields();
+  if(el.id==='f_date'){const ty=document.getElementById('f_type');if(!editTest&&el.value&&inTW(el.value)){ty.value='PW';updMomFields();}return;}
+  if(el.id==='a_kind'||el.id==='a_allDay')return updActForm();
+  if(el.id==='gridWeeks'){gridWeeks=+el.value;return render();}
+  if(el.dataset.set){
+    const path=el.dataset.set.split('.');let o=S.settings;
+    while(path.length>1)o=o[path.shift()];
+    o[path[0]]=el.type==='number'?(+el.value||0):el.value;save();return;
+  }
+  if(el.id==='importJSON'&&el.files[0]){
+    const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.tests)throw 0;if(ONLINE&&!confirm('Dit vervangt alles wat nu online staat door de back-up. Doorgaan?'))return;S=merge(x);save();alert('Back-up teruggezet.');render();}catch(err){alert('Dit is geen geldig back-upbestand.');}};r.readAsText(el.files[0]);
+  }
+});
+/* ===================== verschuiven ===================== */
+let mvKey=null,dragKey=null;
+const findSession=key=>plan().sessions.find(s=>s.key===key);
+function busyOn(date,key){
+  return actsOn(date).map(a=>({s:a.s,e:a.e,n:a.name}))
+    .concat(plan().sessions.filter(x=>x.date===date&&x.key!==key&&x.start!=null).map(x=>({s:x.start,e:x.end,n:`${x.vak} ${momentLabel(x.kind,x.k)}`})));
+}
+function freeStart(date,dur,key){
+  const c=dayCfg(date),p=+S.settings.pause||0,busy=busyOn(date,key);
+  for(let t=c.s;t+dur<=Math.max(c.e,21*60);t+=15)if(busy.every(b=>t+dur+p<=b.s||t>=b.e+p))return t;
+  return null;
+}
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4000);}
+function setMove(key,date,start){
+  if(S.done[key])S.done[key]={date,start};else S.moves[key]={date,start};
+  save();render();
+}
+function openMove(key){
+  const s=findSession(key);if(!s||!s.date)return;
+  mvKey=key;
+  document.getElementById('mv_title').textContent=`${s.vak} – ${momentLabel(s.kind,s.k)} (${hrs(s.dur)})`;
+  document.getElementById('mv_text').textContent=`${typeName(s.type)} op ${fmt(s.tdate)} · ${s.text}`;
+  document.getElementById('mv_date').value=s.date;
+  document.getElementById('mv_time').value=s.start!=null?fm(s.start):'';
+  document.getElementById('mv_info').innerHTML=(s.kind==='H'?`Herhalen hoort op de dag vóór de toets (${fmt(addDays(s.tdate,-1))}). `:'')+(s.moved?'📌 Dit moment heb je zelf verschoven; het blijft vast staan.':'Na verschuiven blijft dit moment vast staan (📌); de rest van de planning past zich eromheen aan.');
+  document.getElementById('mv_auto').style.display=S.moves[key]&&!s.done?'':'none';
+  const dlg=document.getElementById('mvdlg');dlg.returnValue='';dlg.showModal();
+}
+document.getElementById('mvdlg').addEventListener('close',function(){
+  const key=mvKey,v=this.returnValue;mvKey=null;if(!key)return;
+  if(pendingRemote&&v!=='save'&&v!=='auto')setTimeout(()=>render({keepForm:true}),0);
+  if(v==='auto'){delete S.moves[key];save();render();toast('Weer automatisch ingepland.');return;}
+  if(v!=='save')return;
+  const s=findSession(key);if(!s)return;
+  const date=document.getElementById('mv_date').value,tv=document.getElementById('mv_time').value;
+  const start=tv?tm(tv):null;
+  if(!date)return;
+  if(date<todayS()&&!s.done){alert('Kies vandaag of een dag in de toekomst.');return;}
+  if(date>=s.tdate&&!confirm(`Let op: ${fmt(date)} is op of na de toets (${fmt(s.tdate)}). Toch verschuiven?`))return;
+  if(start!=null){
+    const hit=busyOn(date,key).filter(b=>start<b.e&&start+s.dur>b.s).map(b=>b.n);
+    if(hit.length&&!confirm(`Dit overlapt met: ${hit.join(', ')}. Toch opslaan?`))return;
+  }
+  setMove(key,date,start);
+  toast(`${s.vak} ${momentLabel(s.kind,s.k)} staat nu op ${fmt(date)}${start!=null?' om '+fm(start):''}.`);
+});
+document.addEventListener('dragstart',e=>{
+  const el=e.target.closest&&e.target.closest('[data-open][draggable]');if(!el)return;
+  dragKey=el.dataset.open;e.dataTransfer.setData('text/plain',dragKey);e.dataTransfer.effectAllowed='move';
+});
+const clearDrag=()=>document.querySelectorAll('.dragover').forEach(x=>x.classList.remove('dragover'));
+document.addEventListener('dragover',e=>{
+  const z=dragKey&&e.target.closest('[data-drop]');if(!z)return;
+  e.preventDefault();if(!z.classList.contains('dragover')){clearDrag();z.classList.add('dragover');}
+});
+document.addEventListener('dragend',()=>{dragKey=null;clearDrag();});
+document.addEventListener('drop',e=>{
+  const z=dragKey&&e.target.closest('[data-drop]');clearDrag();if(!z)return;
+  e.preventDefault();
+  const key=dragKey,date=z.dataset.drop;dragKey=null;
+  const s=findSession(key);if(!s||date===s.date)return;
+  if(date<todayS()&&!s.done){toast('Je kunt niet naar een dag in het verleden schuiven.');return;}
+  if(date>=s.tdate&&!confirm(`Let op: ${fmt(date)} is op of na de toets (${fmt(s.tdate)}). Toch verschuiven?`))return;
+  const st=freeStart(date,s.dur,key);
+  setMove(key,date,st??s.start);
+  toast(`${s.vak} ${momentLabel(s.kind,s.k)} → ${fmt(date)}${(st??s.start)!=null?' om '+fm(st??s.start):''}${st==null?' (geen vrije tijd gevonden, controleer de tijd)':''}. Klik erop om de tijd aan te passen.`);
+});
+window.addEventListener('afterprint',()=>{document.getElementById('pagecss').textContent='';});
+render();
+</script>
+<script type="module">
+/* ================== online opslag (Firebase) ================== */
+const CFG=window.FIREBASE_CONFIG;
+if(CFG&&CFG.apiKey){
+  const App=window.App,Sync=App.Sync,V='10.12.2',B=`https://www.gstatic.com/firebasejs/${V}/`;
+  const set=o=>{Object.assign(Sync,o);App.render({keepForm:true});};
+  let fb;
+  try{
+    const [a,au,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+    fb={...a,...au,...fs};
+  }catch(e){set({phase:'login',error:'Kon de online opslag niet laden. Controleer de internetverbinding en herlaad de pagina.'});}
+  if(fb){
+    const app=fb.initializeApp(CFG),auth=fb.getAuth(app);
+    let db;
+    try{db=fb.initializeFirestore(app,{localCache:fb.persistentLocalCache({tabManager:fb.persistentMultipleTabManager()})});}
+    catch(e){db=fb.getFirestore(app);}
+    const ref=fb.doc(db,'planners',CFG.plannerId||'gezin');
+    let last=null,exists=false,unsub=null,lastJSON='',slowTimer=null;
+
+    Sync.login=async()=>{
+      const p=new fb.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+      try{await fb.signInWithPopup(auth,p);}
+      catch(e){
+        if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request'].includes(e.code))return fb.signInWithRedirect(auth,p);
+        if(e.code!=='auth/popup-closed-by-user')set({error:'Inloggen lukte niet ('+(e.code||e.message)+').'});
+      }
+    };
+    Sync.logout=()=>fb.signOut(auth);
+    fb.getRedirectResult(auth).catch(e=>set({error:'Inloggen lukte niet ('+(e.code||e.message)+').'}));
+
+    // alleen de veranderde onderdelen versturen, zodat twee mensen tegelijk kunnen werken
+    const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
+    function diff(oldR,newR){
+      const out=[];
+      if(stable(oldR.settings)!==stable(newR.settings))out.push(new fb.FieldPath('settings'),newR.settings);
+      for(const c of ['tests','acts','tw','blocks','done','moves']){
+        const o=oldR[c]||{},n=newR[c]||{};
+        for(const id of new Set([...Object.keys(o),...Object.keys(n)])){
+          if(!(id in n))out.push(new fb.FieldPath(c,id),fb.deleteField());
+          else if(stable(o[id])!==stable(n[id]))out.push(new fb.FieldPath(c,id),n[id]);
+        }
+      }
+      return out;
+    }
+    const fail=e=>{console.error(e);alert(e.code==='permission-denied'?'Opslaan mislukt: dit account heeft geen schrijfrechten.':'Opslaan mislukt: '+(e.message||e));};
+    Sync.push=()=>{
+      if(!last)return;
+      const now=App.toRemote();
+      if(!exists){exists=true;last=now;fb.setDoc(ref,now).catch(fail);return;}
+      const args=diff(last,now);if(!args.length)return;
+      last=now;fb.updateDoc(ref,...args).catch(fail);
+    };
+
+    fb.onAuthStateChanged(auth,u=>{
+      if(unsub){unsub();unsub=null;}
+      last=null;exists=false;lastJSON='';clearTimeout(slowTimer);
+      if(!u){set({phase:'login',user:null});return;}
+      set({phase:'loading',user:{email:u.email,name:u.displayName},error:'',slow:false});
+      slowTimer=setTimeout(()=>{if(Sync.phase==='loading')set({slow:true});},10000);
+      unsub=fb.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+        if(!snap.exists()){
+          if(snap.metadata.fromCache)return;      // nog niet zeker: wacht op de server
+          clearTimeout(slowTimer);
+          exists=false;
+          if(!last){last=App.toRemote();}
+          if(Sync.phase!=='ready')set({phase:'ready',pending:false});
+          return;
+        }
+        clearTimeout(slowTimer);
+        exists=true;
+        const data=snap.data(),js=JSON.stringify(data);
+        Sync.pending=snap.metadata.hasPendingWrites;
+        if(js!==lastJSON){
+          lastJSON=js;last=JSON.parse(js);
+          App.fromRemote(last);
+          if(Sync.phase!=='ready'){Sync.phase='ready';App.render();}
+          else App.remoteRender();
+        }
+        App.syncInfo();
+      },e=>{
+        clearTimeout(slowTimer);
+        set({phase:'error',error:e.code==='permission-denied'
+          ?`Het account ${u.email} heeft (nog) geen toegang tot deze planner. Vraag om dit e-mailadres toe te voegen.`
+          :'Er ging iets mis met de online opslag: '+(e.message||e)});
+      });
+    });
+  }
+}
+</script>
+</body>
+</html>
