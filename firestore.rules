@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Alleen deze Google-accounts mogen de planner lezen en aanpassen.
+    // Vervang de voorbeeldadressen door jullie eigen adressen (kleine letters).
+    match /planners/{planner} {
+      allow read, write: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'ouder1@gmail.com',
+          'ouder2@gmail.com',
+          'dochter@gmail.com'
+        ];
+    }
+  }
+}
